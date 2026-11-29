@@ -28,7 +28,7 @@
 
 /* Private includes ----------------------------------------------------------*/
 /* USER CODE BEGIN Includes */
-
+#include "encoder.h"
 /* USER CODE END Includes */
 
 /* Private typedef -----------------------------------------------------------*/
@@ -38,7 +38,7 @@
 
 /* Private define ------------------------------------------------------------*/
 /* USER CODE BEGIN PD */
-
+#define ENC_STATUS_PERIOD_MS  100u   /* encoder status line 10 times per second */
 /* USER CODE END PD */
 
 /* Private macro -------------------------------------------------------------*/
@@ -49,7 +49,7 @@
 /* Private variables ---------------------------------------------------------*/
 
 /* USER CODE BEGIN PV */
-
+Encoder enc;   /* motor encoder (AMT132S on TIM3, Z index on PD2) */
 /* USER CODE END PV */
 
 /* Private function prototypes -----------------------------------------------*/
@@ -101,7 +101,12 @@ int main(void)
   MX_TIM6_Init();
   MX_ADC1_Init();
   /* USER CODE BEGIN 2 */
+  /* Motor must stay disabled until Encoder_Init returns: the encoder needs a
+   * still shaft during its start-up. MOTOR_EN starts low in MX_GPIO_Init. */
+  Encoder_Init(&enc, &htim3, NULL);
+  HAL_TIM_Base_Start_IT(&htim6);       /* 100 Hz encoder sampling, after init */
 
+  uint32_t next_status_ms = HAL_GetTick();
   /* USER CODE END 2 */
 
   /* Infinite loop */
@@ -111,6 +116,14 @@ int main(void)
     /* USER CODE END WHILE */
 
     /* USER CODE BEGIN 3 */
+    /* Encoder status over LPUART1 on a fixed schedule, without blocking the
+     * loop (other fixture code can run in between). */
+    if ((int32_t)(HAL_GetTick() - next_status_ms) >= 0) {
+      next_status_ms += ENC_STATUS_PERIOD_MS;
+      char line[ENC_STATUS_LEN];
+      int n = Encoder_FormatStatus(&enc, line, sizeof line);
+      HAL_UART_Transmit(&hlpuart1, (uint8_t *)line, (uint16_t)n, 50);
+    }
   }
   /* USER CODE END 3 */
 }
@@ -161,7 +174,29 @@ void SystemClock_Config(void)
 }
 
 /* USER CODE BEGIN 4 */
+/**
+  * @brief  Timer period elapsed: TIM6 samples the encoder at ENC_SAMPLE_HZ.
+  * @param  htim  Timer that fired.
+  */
+void HAL_TIM_PeriodElapsedCallback(TIM_HandleTypeDef *htim)
+{
+  if (htim->Instance == TIM6) {
+    Encoder_Update(&enc);
+  }
+}
 
+/**
+  * @brief  EXTI callback: PD2 is the motor encoder's Z index pulse.
+  * @param  GPIO_Pin  Pin that triggered the interrupt.
+  * @note   USER_BTN and MOTOR_FAULT also use EXTI; add their handling here
+  *         as extra if-blocks rather than a second callback.
+  */
+void HAL_GPIO_EXTI_Callback(uint16_t GPIO_Pin)
+{
+  if (GPIO_Pin == ENC_M_Z_Pin) {
+    Encoder_OnIndex(&enc);
+  }
+}
 /* USER CODE END 4 */
 
 /**
