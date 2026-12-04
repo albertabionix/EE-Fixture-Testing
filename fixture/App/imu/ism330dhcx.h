@@ -1,6 +1,6 @@
 /* =============================================================================
  * ism330dhcx.h
- * IMU (IMU) - ST ISM330DHCX 6-axis accel + gyro driver, I2C communication protocoll.
+ * IMU (IMU) - ST ISM330DHCX 6-axis accel + gyro driver, I2C
  * =============================================================================
  * Component : IMU, ST ISM330DHCX on Adafruit 4502 breakout     Code: IMU
  * Bus       : I2C1. Fixture pins: IMU_I2C1_SCL (PA15), IMU_I2C1_SDA (PB7).
@@ -17,9 +17,8 @@
  *
  * Units follow the test doc (0.8): integers in mg, mdps and mC.
  *
- * TODO(confirm): every register address, bit position, sensitivity and the
- * boot time below must be checked against ST's ISM330DHCX datasheet (DS13012).
- * The project currently only has Adafruit's guide.
+ * Checked against ST's ISM330DHCX datasheet, DS13012 Rev 7: register map,
+ * bit positions, sensitivities, ODR codes, temperature scale, turn-on time.
  * ============================================================================= */
 #ifndef ISM330DHCX_H
 #define ISM330DHCX_H
@@ -59,7 +58,7 @@
 #define IMU_OFS_ACCEL           8u
 
 /* ---- Timing ---------------------------------------------------------------- */
-#define IMU_BOOT_TIME_MS        10u     /* TODO(confirm) turn-on time, datasheet */
+#define IMU_BOOT_TIME_MS        35u     /* turn-on time, DS13012 Table 3 */
 #define IMU_I2C_TIMEOUT_MS      10u     /* per transfer (Jackson used 100) */
 #define IMU_RESET_POLL_MAX      10u     /* SW_RESET poll attempts, 1 ms apart */
 

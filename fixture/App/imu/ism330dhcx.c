@@ -6,7 +6,7 @@
 
 /* ---- Sensitivities ------------------------------------------------------------
  * Stored as micro-units per count so the maths stays in integers.
- * TODO(confirm) against the ISM330DHCX datasheet, mechanical characteristics. */
+ * DS13012 Table 2, mechanical characteristics. */
 static int32_t accel_ug_per_count(IMU_AccelFs fs)
 {
     switch (fs) {
@@ -56,7 +56,7 @@ int32_t IMU_GyroCountsToMdps(int16_t counts, IMU_GyroFs fs)
     return div1000_round((int64_t)counts * gyro_udps_per_count(fs));
 }
 
-/* 256 counts per degree C, 0 counts = 25 C.  TODO(confirm) */
+/* 256 counts per degree C, 0 counts = 25 C (DS13012 Table 4). */
 int32_t IMU_TempCountsToMc(int16_t counts)
 {
     int64_t scaled = (int64_t)counts * 1000;

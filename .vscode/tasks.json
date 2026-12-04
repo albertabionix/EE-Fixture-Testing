@@ -1,55 +1,62 @@
 {
-    "version": "2.0.0",
-    "tasks": [
-        {
-            "label": "Fixture: Configure",
-            "type": "process",
-            "command": "cmake",
-            "args": ["--preset", "Debug"],
-            "options": { "cwd": "${workspaceFolder}/fixture" },
-            "presentation": { "reveal": "silent", "panel": "shared" },
-            "problemMatcher": []
-        },
-        {
-            "label": "Fixture: Build",
-            "type": "process",
-            "command": "cmake",
-            "args": ["--build", "--preset", "Debug"],
-            "options": { "cwd": "${workspaceFolder}/fixture" },
-            "dependsOn": "Fixture: Configure",
-            "group": { "kind": "build", "isDefault": true },
-            "presentation": { "reveal": "always", "panel": "shared", "clear": true },
-            "problemMatcher": "$gcc"
-        },
-        {
-            "label": "Fixture: Flash",
-            "type": "process",
-            "command": "STM32_Programmer_CLI",
-            "args": ["-c", "port=SWD", "-w", "${workspaceFolder}/fixture/build/Debug/fixture.elf", "-v", "-rst"],
-            "presentation": { "reveal": "always", "panel": "shared" },
-            "problemMatcher": []
-        },
-        {
-            "label": "Fixture: Build + Flash",
-            "dependsOrder": "sequence",
-            "dependsOn": ["Fixture: Build", "Fixture: Flash"],
-            "problemMatcher": []
-        },
-        {
-            "label": "Fixture: Reset board",
-            "type": "process",
-            "command": "STM32_Programmer_CLI",
-            "args": ["-c", "port=SWD", "-rst"],
-            "presentation": { "reveal": "silent", "panel": "shared" },
-            "problemMatcher": []
-        },
-        {
-            "label": "Fixture: Erase chip",
-            "type": "process",
-            "command": "STM32_Programmer_CLI",
-            "args": ["-c", "port=SWD", "-e", "all"],
-            "presentation": { "reveal": "always", "panel": "shared" },
-            "problemMatcher": []
-        }
-    ]
+  "version": "2.0.0",
+  "tasks": [
+    {
+      "label": "Fixture: Configure",
+      "type": "shell",
+      "command": "cmake",
+      "args": ["--preset", "Debug"],
+      "options": { "cwd": "${workspaceFolder}/fixture" },
+      "problemMatcher": []
+    },
+    {
+      "label": "Fixture: Build",
+      "type": "shell",
+      "command": "cmake",
+      "args": ["--build", "--preset", "Debug"],
+      "options": { "cwd": "${workspaceFolder}/fixture" },
+      "group": { "kind": "build", "isDefault": true },
+      "problemMatcher": ["$gcc"]
+    },
+    {
+      "label": "Fixture: Flash",
+      "type": "shell",
+      "command": "STM32_Programmer_CLI",
+      "args": ["-c", "port=SWD", "-w", "${workspaceFolder}/fixture/build/Debug/fixture.elf", "-v", "-rst"],
+      "problemMatcher": []
+    },
+    {
+      "label": "Fixture: Build + Flash",
+      "dependsOrder": "sequence",
+      "dependsOn": ["Fixture: Build", "Fixture: Flash"],
+      "problemMatcher": []
+    },
+    {
+      "label": "Fixture: Reset board",
+      "type": "shell",
+      "command": "STM32_Programmer_CLI",
+      "args": ["-c", "port=SWD", "-rst"],
+      "problemMatcher": []
+    },
+    {
+      "label": "Fixture: Erase chip",
+      "type": "shell",
+      "command": "STM32_Programmer_CLI",
+      "args": ["-c", "port=SWD", "-e", "all"],
+      "problemMatcher": []
+    },
+    {
+      "label": "Fixture: Log sensors",
+      "type": "shell",
+      "command": "python",
+      "args": ["${workspaceFolder}/fixture/Tools/serial_logger.py"],
+      "problemMatcher": []
+    },
+    {
+      "label": "Fixture: Build + Flash + Log",
+      "dependsOrder": "sequence",
+      "dependsOn": ["Fixture: Build + Flash", "Fixture: Log sensors"],
+      "problemMatcher": []
+    }
+  ]
 }

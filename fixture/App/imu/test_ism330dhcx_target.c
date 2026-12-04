@@ -1,16 +1,19 @@
 /* =============================================================================
- * test_imu_target.c
- * IMU (IMU) - on-target tests (levels 2-3), run on the NUCLEO-G474RE with the IMU wired
+ * test_ism330dhcx_target.c
+ * IMU (ST ISM330DHCX) - on-target tests (levels 2-3), run on the NUCLEO-G474RE
+ * with the IMU wired.
  * =============================================================================
  * Component : IMU, ST ISM330DHCX (Adafruit 4502)        Code: IMU
  * Bus       : I2C1, IMU_I2C1_SCL (PA15, CN7-17) / IMU_I2C1_SDA (PB7, CN7-21), 400 kHz
  * Driver    : ism330dhcx.c / .h
- * Output    : printf -> __io_putchar() in main.c -> LPUART1 -> ST-LINK virtual
- *             COM port, 115200 8N1
+ * Output    : printf -> __io_putchar() in app.c -> LPUART1 -> ST-LINK virtual
+ *             COM port, 115200 8N1. serial_logger.py saves [TEST] lines to tests.csv.
  *
- * Call IMU_RunTargetTests(&hi2c1) once from main.c (USER CODE 2), after
- * MX_I2C1_Init() and MX_LPUART1_UART_Init().
+ * Called from App_Init() when APP_RUN_IMU_TARGET_TESTS is 1 (app.h).
  * Every address (0x6A, 0x6B) that answers is tested, so one or two IMUs work.
+ *
+ * File named after the part (register-level tests only fit this chip). Test
+ * names use the component code IMU (test doc 0.2).
  *
  * Output format (test doc 0.9):
  *   [TEST] <REQ> <NAME> <measured> <min> <max> <unit> PASS|FAIL
@@ -19,21 +22,24 @@
  *   Lines starting with "  " are detail, not results.
  *
  * Tests in this file:
- *   Name                          Level  Description
- *   IMU_ID_ADDRESS                3      Lists which addresses answer. Passes if at
- *                                        least one IMU answers.
- *   IMU_ID_WHO_AM_I               3      WHO_AM_I (0x0F) reads 0x6B.
- *   IMU_CFG_READBACK              3      CTRL1_XL, CTRL2_G, CTRL3_C read back exactly
- *                                        what IMU_Configure wrote.
- *   IMU_TIME_READ_DURATION        2      Time for one 14-byte burst read (us).
- *   IMU_DATA_GRAVITY_AT_REST      3      At rest, total acceleration is about 1 g.
- *                                        Provisional limit 900..1100 mg until level 2
- *                                        noise data sets a tighter one.
- *   IMU_DATA_ACCEL_NOISE          2      Spread (std dev) of each accel axis at rest.
- *   IMU_DATA_GYRO_BIAS            2      Average of each gyro axis at rest.
+ *   Name                      Doc    Level  Description
+ *   IMU_ID_ADDRESS            4.3.1  3      Lists which addresses answer. Bench version:
+ *                                           passes if 1 or 2 IMUs answer. (On the
+ *                                           fixture the card wants 0x6A only.)
+ *   IMU_ID_WHO_AM_I           4.3.2  3      WHO_AM_I (0x0F) reads 0x6B.
+ *   IMU_CONFIG_READBACK       4.3.3  3      CTRL1_XL, CTRL2_G, CTRL3_C read back exactly
+ *                                           what IMU_Configure wrote.
+ *   IMU_TIME_READ_DURATION    4.2.4  2      Time for one 14-byte burst read (us).
+ *   IMU_DATA_GRAVITY_AT_REST  4.3.6  3      At rest, total acceleration is about 1 g.
+ *                                           Provisional limit 900..1100 mg; the card
+ *                                           limit 915..1085 mg moves in with test_limits.h.
+ *   IMU_DATA_ACCEL_NOISE      4.2.2  2      Spread (std dev) of each accel axis at rest.
+ *   IMU_DATA_GYRO_BIAS        4.2.1  2      Average of each gyro axis at rest.
+ *   IMU_DATA_TEMP_READING     4.2.5  2      IMU temperature during the bias reading.
  *
  * Keep the IMU flat and still while this runs (about 2 s per IMU).
  * ============================================================================= */
+#include "test_ism330dhcx_target.h"
 #include "ism330dhcx.h"
 #include <stdio.h>
 
@@ -97,13 +103,13 @@ static void test_one_imu(I2C_HandleTypeDef *hi2c, uint8_t addr7)
     IMU imu;
     printf("\r\n  ---- IMU at 0x%02X ----\r\n", addr7);
 
-    /* IMU_ID_WHO_AM_I */
+    /* IMU_ID_WHO_AM_I (4.3.2) */
     IMU_Status st = IMU_Init(&imu, hi2c, addr7);
     printf("  IMU_Init -> status %d, WHO_AM_I 0x%02X\r\n", (int)st, imu.who_am_i);
     report("IMU_ID_WHO_AM_I", imu.who_am_i, 0x6B, 0x6B, "count");
     if (st != IMU_OK) { printf("  skipping the rest for this address\r\n"); return; }
 
-    /* IMU_CFG_READBACK */
+    /* IMU_CONFIG_READBACK (4.3.3) */
     st = IMU_Configure(&imu, IMU_DEFAULT_ODR, IMU_DEFAULT_ACCEL_FS, IMU_DEFAULT_GYRO_FS);
     uint8_t want[3] = { IMU_Ctrl1XlValue(IMU_DEFAULT_ODR, IMU_DEFAULT_ACCEL_FS),
                         IMU_Ctrl2GValue(IMU_DEFAULT_ODR, IMU_DEFAULT_GYRO_FS),
@@ -119,12 +125,12 @@ static void test_one_imu(I2C_HandleTypeDef *hi2c, uint8_t addr7)
         ok += (want[i] == got[i]);
     }
     printf("  IMU_Configure -> status %d\r\n", (int)st);
-    report("IMU_CFG_READBACK", ok, 3, 3, "count");
+    report("IMU_CONFIG_READBACK", ok, 3, 3, "count");
     if (st != IMU_OK) { printf("  skipping data tests for this address\r\n"); return; }
 
     HAL_Delay(100);   /* let the filters settle after power-up */
 
-    /* IMU_TIME_READ_DURATION */
+    /* IMU_TIME_READ_DURATION (4.2.4) */
     IMU_Sample s;
     uint32_t t0 = DWT->CYCCNT;
     st = IMU_ReadSample(&imu, &s);
@@ -150,14 +156,14 @@ static void test_one_imu(I2C_HandleTypeDef *hi2c, uint8_t addr7)
            (unsigned long)(imu.bus_errors - errs_before), (long)s.temp_mC);
     if (n == 0) { report("IMU_DATA_GRAVITY_AT_REST", 0, 900, 1100, "mg"); return; }
 
-    /* IMU_DATA_GRAVITY_AT_REST: magnitude of the average accel vector */
+    /* IMU_DATA_GRAVITY_AT_REST (4.3.6): magnitude of the average accel vector */
     int64_t mean_a[3];
     for (int i = 0; i < 3; i++) mean_a[i] = sum_a[i] / (int64_t)n;
     printf("  mean accel X %ld  Y %ld  Z %ld mg\r\n", (long)mean_a[0], (long)mean_a[1], (long)mean_a[2]);
     uint32_t mag = isqrt64((uint64_t)(mean_a[0] * mean_a[0] + mean_a[1] * mean_a[1] + mean_a[2] * mean_a[2]));
     report("IMU_DATA_GRAVITY_AT_REST", (long)mag, 900, 1100, "mg");
 
-    /* IMU_DATA_ACCEL_NOISE: std dev per axis */
+    /* IMU_DATA_ACCEL_NOISE (4.2.2): std dev per axis */
     const char axis[3] = { 'X', 'Y', 'Z' };
     for (int i = 0; i < 3; i++) {
         int64_t nn  = (int64_t)n;
@@ -167,11 +173,14 @@ static void test_one_imu(I2C_HandleTypeDef *hi2c, uint8_t addr7)
         record("IMU_DATA_ACCEL_NOISE", (long)isqrt64((uint64_t)var), "mg");
     }
 
-    /* IMU_DATA_GYRO_BIAS: average per axis */
+    /* IMU_DATA_GYRO_BIAS (4.2.1): average per axis */
     for (int i = 0; i < 3; i++) {
         printf("  gyro %c average:\r\n", axis[i]);
         record("IMU_DATA_GYRO_BIAS", (long)(sum_g[i] / (int64_t)n), "mdps");
     }
+
+    /* IMU_DATA_TEMP_READING (4.2.5): temperature at the time of the bias reading */
+    record("IMU_DATA_TEMP_READING", (long)s.temp_mC, "mC");
 }
 
 /* ---- entry point ------------------------------------------------------------- */
@@ -186,7 +195,7 @@ void IMU_RunTargetTests(I2C_HandleTypeDef *hi2c)
     printf("\r\nIMU on-target tests | ISM330DHCX | I2C1 | SYSCLK %lu Hz\r\n",
            (unsigned long)SystemCoreClock);
 
-    /* IMU_ID_ADDRESS: which addresses answer at all */
+    /* IMU_ID_ADDRESS (4.3.1): which addresses answer at all */
     const uint8_t addrs[2] = { IMU_I2C_ADDR_SA0_LOW, IMU_I2C_ADDR_SA0_HIGH };
     int found[2] = { 0, 0 }, n_found = 0;
     for (int i = 0; i < 2; i++) {

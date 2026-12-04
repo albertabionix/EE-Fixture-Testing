@@ -45,14 +45,20 @@ target_link_directories(${CMAKE_PROJECT_NAME} PRIVATE
 # Add sources to executable
 target_sources(${CMAKE_PROJECT_NAME} PRIVATE
     # Add user sources here
-    App/imu/ism330dhcx.c
-    App/imu/test_imu_target.c #TEMPORARY: bench test
+    App/app.c                           # sensor start-up, stream, HAL callbacks
+    App/imu/ism330dhcx.c                # IMU driver
+    App/imu/test_ism330dhcx_target.c          # IMU on-board tests (runs only if APP_RUN_IMU_TARGET_TESTS = 1)
+    App/knee_encoder/orbis.c            # knee encoder driver
+    App/motor_encoder/amt132.c          # motor encoder driver (Jordan)
 )
 
 # Add include paths
 target_include_directories(${CMAKE_PROJECT_NAME} PRIVATE
     # Add user defined include paths
+    App
     App/imu
+    App/knee_encoder
+    App/motor_encoder
 )
 
 # Add project symbols (macros)

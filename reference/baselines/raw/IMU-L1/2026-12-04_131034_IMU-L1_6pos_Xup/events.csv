@@ -1,0 +1,4 @@
+pc_time_s,line
+0.312,FIXTURE START
+1.453,INIT IMU OK (status 0)
+1.468,STREAM 20 ms. Press USER button (blue) to zero both encoders.
